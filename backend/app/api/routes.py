@@ -52,7 +52,7 @@ async def get_pipeline(pipeline_id: str, user: User = Depends(get_current_user))
     return pipeline
 @router.delete("/pipelines/{pipeline_id}")
 async def delete_pipeline(pipeline_id: str, user: User = Depends(get_current_user)):
-    success = pipeline_engine.delete_pipeline(pipeline_id)
+    success = pipeline_engine.delete_pipeline(pipeline_id, deleted_by=user.email)
     if not success:
         raise HTTPException(status_code=404, detail="Pipeline not found")
     return {"message": "Pipeline deleted successfully"}

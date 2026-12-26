@@ -151,3 +151,23 @@ def test_pipeline_engine_delete():
     fake_id = f"nonexistent-{generate_id("test")}"
     assert pipeline_engine.delete_pipeline(fake_id) is False, f"Delete should return False for non-existent pipeline"
 
+
+def test_pipeline_engine_delete_with_user():
+    """Test delete pipeline accepts deleted_by parameter."""
+    # Ensure pipelines are seeded
+    pipeline_engine._seed_demo_pipelines()
+    pipelines = pipeline_engine.get_pipelines(limit=10)
+    assert len(pipelines) >= 1, "Expected at least 1 seeded pipeline"
+
+    # Delete a pipeline with a user tag
+    pipeline_to_delete = pipelines[0]
+    pipeline_id = pipeline_to_delete["id"]
+    delete_result = pipeline_engine.delete_pipeline(pipeline_id, deleted_by="test_user")
+    assert delete_result is True, f"Failed to delete pipeline {pipeline_id}"
+
+    # Verify the pipeline is no longer accessible
+    deleted_pipeline = pipeline_engine.get_pipeline(pipeline_id)
+    assert deleted_pipeline is None, f"Pipeline {pipeline_id} should have been deleted"
+
+    # Verify delete returns False for non-existent pipeline with user tag
+    assert pipeline_engine.delete_pipeline(f"nonexistent-{generate_id('test')}", deleted_by="test_user") is False,         "Delete should return False for non-existent pipeline"
