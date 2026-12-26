@@ -123,7 +123,7 @@ class PipelineEngine:
             "last_status": record.last_status,
         }
 
-    def delete_pipeline(self, pipeline_id: str) -> bool:
+    def delete_pipeline(self, pipeline_id: str, deleted_by: str = "") -> bool:
         """Delete a pipeline and all associated jobs/tasks."""
         with get_db() as db:
             record = db.query(PipelineModel).filter(PipelineModel.id == pipeline_id).first()
@@ -134,7 +134,7 @@ class PipelineEngine:
                 db.delete(job)
             db.delete(record)
             db.commit()
-        logger.info("Deleted pipeline %s", pipeline_id)
+        logger.info("Deleted pipeline %s by user %s", pipeline_id, deleted_by)
         return True
 
 
