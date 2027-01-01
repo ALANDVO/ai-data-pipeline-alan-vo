@@ -8,6 +8,7 @@ from backend.app.services.transforms.clean import data_cleaner
 from backend.app.services.transforms.validate import schema_validator
 from backend.app.services.monitoring.quality import quality_scorer
 from backend.app.services.monitoring.alerts import alert_evaluator
+from backend.app.core.database import get_db
 from backend.app.core.utils.helpers import generate_id, chunk_list
 
 def test_dag_validator_valid():
@@ -171,3 +172,41 @@ def test_pipeline_engine_delete_with_user():
 
     # Verify delete returns False for non-existent pipeline with user tag
     assert pipeline_engine.delete_pipeline(f"nonexistent-{generate_id('test')}", deleted_by="test_user") is False,         "Delete should return False for non-existent pipeline"
+
+
+def test_pipeline_engine_delete_cascade_jobs():
+    """Test that deleting a pipeline cascade deletes its associated jobs."""
+    pipeline_engine._seed_demo_pipelines()
+    pipelines_before = pipeline_engine.get_pipelines(limit=10)
+    initial_count = len(pipelines_before)
+    assert initial_count >= 2, "Expected at least 2 seeded pipelines"
+
+    # Get a pipeline that has jobs (if any)
+    pipeline_to_delete = pipelines_before[0]
+    pipeline_id = pipeline_to_delete["id"]
+
+    # Delete the pipeline
+    delete_result = pipeline_engine.delete_pipeline(pipeline_id)
+    assert delete_result is True, f"Failed to delete pipeline {pipeline_id}"
+
+    # Verify the pipeline is no longer accessible
+    deleted_pipeline = pipeline_engine.get_pipeline(pipeline_id)
+    assert deleted_pipeline is None, f"Pipeline {pipeline_id} should have been deleted"
+
+    # Verify pipeline list is updated
+    pipelines_after = pipeline_engine.get_pipelines(limit=10)
+    after_count = len(pipelines_after)
+    assert after_count == initial_count - 1, f"Pipeline count should have decreased by 1"
+
+    # Verify the deleted pipeline is not in the list
+    deleted_pipeline_in_list = any(p["id"] == pipeline_id for p in pipelines_after)
+    assert not deleted_pipeline_in_list, f"Deleted pipeline {pipeline_id} should not be in the list"
+
+    # Verify that associated jobs are also cascade deleted
+    with get_db() as db:
+        from backend.app.models.database import JobModel
+        jobs_after = db.query(JobModel).filter(JobModel.pipeline_id == pipeline_id).all()
+        assert len(jobs_after) == 0, (
+            f"All jobs associated with pipeline {pipeline_id} should be cascade deleted, "
+            f"but found {len(jobs_after)} jobs"
+        )
